@@ -1,10 +1,16 @@
 import streamlit as st
 import pandas as pd
 import re
+import smtplib
+import time
 
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+
+
+# ==================================================
+# PAGE CONFIG
+# ==================================================
 
 st.set_page_config(
     page_title="Lead Email Automation",
@@ -12,21 +18,89 @@ st.set_page_config(
     layout="wide"
 )
 
-# --------------------------------------------------
+
+# ==================================================
+# EMAIL SENDER
+# ==================================================
+
+def send_email(sender_email, app_password, recipient, subject, body):
+
+    try:
+
+        msg = MIMEMultipart()
+
+        msg["From"] = sender_email
+        msg["To"] = recipient
+        msg["Subject"] = subject
+
+        msg.attach(
+            MIMEText(body, "plain")
+        )
+
+        server = smtplib.SMTP(
+            "smtp.gmail.com",
+            587
+        )
+
+        server.starttls()
+
+        server.login(
+            sender_email,
+            app_password
+        )
+
+        server.sendmail(
+            sender_email,
+            recipient,
+            msg.as_string()
+        )
+
+        server.quit()
+
+        return True, ""
+
+    except Exception as e:
+
+        return False, str(e)
+
+
+# ==================================================
 # HEADER
-# --------------------------------------------------
+# ==================================================
 
 st.title("📧 Lead Email Automation")
+
 st.write(
     "Upload your Apollo CSV, prepare your email, "
-    "and process your leads."
+    "preview it, and send your campaign."
 )
 
 st.divider()
 
-# --------------------------------------------------
+
+# ==================================================
+# LOAD GMAIL CREDENTIALS
+# ==================================================
+
+try:
+
+    sender_email = st.secrets["GMAIL_ADDRESS"]
+    app_password = st.secrets["GMAIL_APP_PASSWORD"]
+
+    gmail_ready = True
+
+except Exception:
+
+    gmail_ready = False
+
+    st.error(
+        "❌ Gmail credentials are not configured."
+    )
+
+
+# ==================================================
 # EMAIL TEMPLATE
-# --------------------------------------------------
+# ==================================================
 
 st.subheader("📧 Email Template")
 
@@ -37,6 +111,7 @@ subject = st.text_input(
 
 email_body = st.text_area(
     "Email Body",
+
     value="""Dear {first_name},
 
 I hope you’re doing well.
@@ -64,25 +139,28 @@ DEVENDER
 Web Developer | Web Designer | UI/UX Designer
 +91 7425897136
 devender.webdev@gmail.com""",
+
     height=400
 )
 
 st.divider()
 
-# --------------------------------------------------
+
+# ==================================================
 # CSV UPLOAD
-# --------------------------------------------------
+# ==================================================
 
 st.subheader("📁 Upload Apollo CSV")
 
 uploaded_file = st.file_uploader(
-    "Choose your Apollo CSV file",
+    "Choose your Apollo CSV",
     type=["csv"]
 )
 
-# --------------------------------------------------
+
+# ==================================================
 # PROCESS CSV
-# --------------------------------------------------
+# ==================================================
 
 if uploaded_file is not None:
 
@@ -90,11 +168,14 @@ if uploaded_file is not None:
 
         df = pd.read_csv(uploaded_file)
 
-        st.success("✅ CSV uploaded successfully!")
+        st.success(
+            "✅ CSV uploaded successfully!"
+        )
 
-        # ------------------------------------------
-        # REQUIRED COLUMNS
-        # ------------------------------------------
+        st.metric(
+            "Total Leads",
+            len(df)
+        )
 
         required_columns = [
             "First Name",
@@ -117,342 +198,505 @@ if uploaded_file is not None:
                 + ", ".join(missing_columns)
             )
 
+            st.stop()
+
+
+        # ==========================================
+        # PREVIEW
+        # ==========================================
+
+        st.subheader("👥 Lead Preview")
+
+        st.dataframe(
+            df[
+                required_columns
+            ].head(10),
+
+            use_container_width=True
+        )
+
+
+        # ==========================================
+        # START PIPELINE
+        # ==========================================
+
+        if st.button(
+            "🚀 Start Pipeline",
+            use_container_width=True
+        ):
+
+            with st.spinner(
+                "Processing leads..."
+            ):
+
+                leads = df[
+                    required_columns
+                ].copy()
+
+
+                # Remove empty emails
+
+                before_clean = len(leads)
+
+                leads = leads.dropna(
+                    subset=["Email"]
+                )
+
+                empty_removed = (
+                    before_clean
+                    - len(leads)
+                )
+
+
+                # Clean emails
+
+                leads["Email"] = (
+                    leads["Email"]
+                    .astype(str)
+                    .str.strip()
+                    .str.lower()
+                )
+
+
+                # Remove duplicates
+
+                before_duplicates = len(leads)
+
+                leads = leads.drop_duplicates(
+                    subset=["Email"]
+                )
+
+                duplicates_removed = (
+                    before_duplicates
+                    - len(leads)
+                )
+
+
+                # Validate email
+
+                pattern = (
+                    r"^[A-Za-z0-9._%+-]+@"
+                    r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
+                )
+
+                leads["Email Valid"] = (
+                    leads["Email"].apply(
+                        lambda x:
+                        bool(
+                            re.match(
+                                pattern,
+                                x
+                            )
+                        )
+                    )
+                )
+
+
+                valid_leads = leads[
+                    leads["Email Valid"]
+                ].copy()
+
+                invalid_leads = leads[
+                    ~leads["Email Valid"]
+                ].copy()
+
+
+                # Personalize email
+
+                valid_leads[
+                    "Personalized Email"
+                ] = valid_leads.apply(
+
+                    lambda row:
+
+                    email_body.format(
+
+                        first_name=(
+                            row["First Name"]
+                            if pd.notna(
+                                row["First Name"]
+                            )
+                            and str(
+                                row["First Name"]
+                            ).strip()
+                            else "there"
+                        ),
+
+                        title=(
+                            row["Title"]
+                            if pd.notna(
+                                row["Title"]
+                            )
+                            else ""
+                        ),
+
+                        company=(
+                            row["Company Name"]
+                            if pd.notna(
+                                row["Company Name"]
+                            )
+                            else "your company"
+                        )
+                    ),
+
+                    axis=1
+                )
+
+
+                # Store in session
+
+                st.session_state[
+                    "valid_leads"
+                ] = valid_leads
+
+                st.session_state[
+                    "invalid_leads"
+                ] = invalid_leads
+
+                st.session_state[
+                    "duplicates_removed"
+                ] = duplicates_removed
+
+                st.session_state[
+                    "empty_removed"
+                ] = empty_removed
+
+
+            st.success(
+                "🎉 Pipeline processing completed!"
+            )
+
+
+# ==================================================
+# RESULTS
+# ==================================================
+
+if "valid_leads" in st.session_state:
+
+    valid_leads = st.session_state[
+        "valid_leads"
+    ]
+
+    invalid_leads = st.session_state[
+        "invalid_leads"
+    ]
+
+
+    st.divider()
+
+    st.subheader(
+        "📊 Pipeline Results"
+    )
+
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Total Leads",
+        len(df)
+    )
+
+    col2.metric(
+        "Valid Emails",
+        len(valid_leads)
+    )
+
+    col3.metric(
+        "Invalid Emails",
+        len(invalid_leads)
+    )
+
+    col4.metric(
+        "Duplicates Removed",
+        st.session_state[
+            "duplicates_removed"
+        ]
+    )
+
+
+    # ==============================================
+    # EMAIL PREVIEW
+    # ==============================================
+
+    if len(valid_leads) > 0:
+
+        st.subheader(
+            "👀 Email Preview"
+        )
+
+        selected = st.selectbox(
+            "Select lead",
+            range(len(valid_leads)),
+
+            format_func=lambda i:
+
+            (
+                f"{valid_leads.iloc[i]['First Name']} "
+                f"— "
+                f"{valid_leads.iloc[i]['Email']}"
+            )
+        )
+
+        lead = valid_leads.iloc[selected]
+
+        st.write(
+            f"**To:** {lead['Email']}"
+        )
+
+        st.write(
+            f"**Subject:** {subject}"
+        )
+
+        st.text_area(
+            "Preview",
+
+            lead[
+                "Personalized Email"
+            ],
+
+            height=350,
+
+            disabled=True
+        )
+
+
+    # ==============================================
+    # TEST EMAIL
+    # ==============================================
+
+    st.subheader(
+        "🧪 Test Email"
+    )
+
+    test_email = st.text_input(
+        "Send test email to"
+    )
+
+
+    if st.button(
+        "📨 Send Test Email"
+    ):
+
+        if not gmail_ready:
+
+            st.error(
+                "Gmail is not configured."
+            )
+
+        elif not test_email:
+
+            st.warning(
+                "Enter an email address first."
+            )
+
         else:
 
-            # --------------------------------------
-            # BASIC INFORMATION
-            # --------------------------------------
+            test_body = email_body.format(
 
-            st.subheader("📊 CSV Information")
+                first_name="Test",
+
+                title="Test Position",
+
+                company="Test Company"
+            )
+
+            success, error = send_email(
+
+                sender_email,
+
+                app_password,
+
+                test_email,
+
+                subject,
+
+                test_body
+            )
+
+
+            if success:
+
+                st.success(
+                    "✅ Test email sent successfully!"
+                )
+
+            else:
+
+                st.error(
+                    f"❌ Failed: {error}"
+                )
+
+
+    # ==============================================
+    # BULK SEND
+    # ==============================================
+
+    st.subheader(
+        "🚀 Send Campaign"
+    )
+
+    st.warning(
+        "Only send emails to contacts you are permitted "
+        "to contact. Respect applicable email laws, "
+        "provider rules, and unsubscribe requests."
+    )
+
+
+    confirm = st.checkbox(
+        "I have reviewed the recipient list and email."
+    )
+
+
+    if st.button(
+        "🚀 Send Campaign",
+        disabled=not confirm,
+        use_container_width=True
+    ):
+
+        if not gmail_ready:
+
+            st.error(
+                "Gmail is not configured."
+            )
+
+        else:
+
+            progress = st.progress(0)
+
+            status_text = st.empty()
+
+            sent = 0
+
+            failed = 0
+
+            results = []
+
+
+            for i, row in valid_leads.iterrows():
+
+                body = row[
+                    "Personalized Email"
+                ]
+
+                success, error = send_email(
+
+                    sender_email,
+
+                    app_password,
+
+                    row["Email"],
+
+                    subject,
+
+                    body
+                )
+
+
+                if success:
+
+                    status = "SENT"
+
+                    sent += 1
+
+                else:
+
+                    status = "FAILED"
+
+                    failed += 1
+
+
+                results.append({
+
+                    "First Name":
+                    row["First Name"],
+
+                    "Last Name":
+                    row["Last Name"],
+
+                    "Company":
+                    row["Company Name"],
+
+                    "Email":
+                    row["Email"],
+
+                    "Status":
+                    status,
+
+                    "Error":
+                    error
+
+                })
+
+
+                completed = sent + failed
+
+                progress.progress(
+                    completed
+                    / len(valid_leads)
+                )
+
+                status_text.write(
+                    f"Processed {completed} "
+                    f"/ {len(valid_leads)}"
+                )
+
+                # Small delay
+
+                time.sleep(2)
+
+
+            results_df = pd.DataFrame(
+                results
+            )
+
+
+            st.success(
+                "🎉 Campaign completed!"
+            )
+
 
             col1, col2, col3 = st.columns(3)
 
             col1.metric(
-                "Total Leads",
-                len(df)
+                "Processed",
+                len(results_df)
             )
 
             col2.metric(
-                "Columns",
-                len(df.columns)
+                "Sent",
+                sent
             )
 
             col3.metric(
-                "Email Column",
-                "Found ✅"
+                "Failed",
+                failed
             )
 
-            # --------------------------------------
-            # LEAD PREVIEW
-            # --------------------------------------
 
-            st.subheader("👥 Lead Preview")
+            st.subheader(
+                "📋 Campaign Results"
+            )
 
             st.dataframe(
-                df[
-                    [
-                        "First Name",
-                        "Last Name",
-                        "Title",
-                        "Company Name",
-                        "Email"
-                    ]
-                ].head(10),
+                results_df,
                 use_container_width=True
             )
 
-            # --------------------------------------
-            # START PIPELINE
-            # --------------------------------------
 
-            if st.button(
-                "🚀 Start Pipeline",
-                use_container_width=True
-            ):
+            # Download report
 
-                with st.spinner(
-                    "Processing your leads..."
-                ):
+            report = results_df.to_csv(
+                index=False
+            ).encode("utf-8")
 
-                    # Select required columns
-                    leads = df[
-                        required_columns
-                    ].copy()
 
-                    # ------------------------------
-                    # REMOVE EMPTY EMAILS
-                    # ------------------------------
+            st.download_button(
 
-                    before_cleaning = len(leads)
+                "⬇️ Download Campaign Report",
 
-                    leads = leads.dropna(
-                        subset=["Email"]
-                    )
+                report,
 
-                    empty_emails_removed = (
-                        before_cleaning - len(leads)
-                    )
+                "email_campaign_report.csv",
 
-                    # ------------------------------
-                    # CLEAN EMAILS
-                    # ------------------------------
-
-                    leads["Email"] = (
-                        leads["Email"]
-                        .astype(str)
-                        .str.strip()
-                        .str.lower()
-                    )
-
-                    # ------------------------------
-                    # REMOVE DUPLICATES
-                    # ------------------------------
-
-                    before_duplicates = len(leads)
-
-                    leads = leads.drop_duplicates(
-                        subset=["Email"]
-                    )
-
-                    duplicates_removed = (
-                        before_duplicates
-                        - len(leads)
-                    )
-
-                    # ------------------------------
-                    # VALIDATE EMAILS
-                    # ------------------------------
-
-                    email_pattern = (
-                        r"^[A-Za-z0-9._%+-]+@"
-                        r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
-                    )
-
-                    leads["Email Valid"] = (
-                        leads["Email"].apply(
-                            lambda email:
-                            bool(
-                                re.match(
-                                    email_pattern,
-                                    email
-                                )
-                            )
-                        )
-                    )
-
-                    # ------------------------------
-                    # SEPARATE VALID / INVALID
-                    # ------------------------------
-
-                    valid_leads = leads[
-                        leads["Email Valid"] == True
-                    ].copy()
-
-                    invalid_leads = leads[
-                        leads["Email Valid"] == False
-                    ].copy()
-
-                    # ------------------------------
-                    # PERSONALIZE EMAIL
-                    # ------------------------------
-
-                    valid_leads[
-                        "Personalized Email"
-                    ] = valid_leads.apply(
-                        lambda row:
-                        email_body.format(
-                            first_name=(
-                                row["First Name"]
-                                if pd.notna(
-                                    row["First Name"]
-                                )
-                                else "there"
-                            ),
-                            title=(
-                                row["Title"]
-                                if pd.notna(
-                                    row["Title"]
-                                )
-                                else ""
-                            ),
-                            company=(
-                                row["Company Name"]
-                                if pd.notna(
-                                    row["Company Name"]
-                                )
-                                else "your company"
-                            )
-                        ),
-                        axis=1
-                    )
-
-                # ----------------------------------
-                # SUCCESS MESSAGE
-                # ----------------------------------
-
-                st.success(
-                    "🎉 Pipeline processing completed!"
-                )
-
-                # ----------------------------------
-                # RESULTS DASHBOARD
-                # ----------------------------------
-
-                st.subheader(
-                    "📊 Pipeline Results"
-                )
-
-                col1, col2, col3, col4 = (
-                    st.columns(4)
-                )
-
-                col1.metric(
-                    "Total Leads",
-                    len(df)
-                )
-
-                col2.metric(
-                    "Valid Emails",
-                    len(valid_leads)
-                )
-
-                col3.metric(
-                    "Invalid Emails",
-                    len(invalid_leads)
-                )
-
-                col4.metric(
-                    "Duplicates Removed",
-                    duplicates_removed
-                )
-
-                # ----------------------------------
-                # ADDITIONAL STATS
-                # ----------------------------------
-
-                col5, col6 = st.columns(2)
-
-                col5.metric(
-                    "Empty Emails Removed",
-                    empty_emails_removed
-                )
-
-                col6.metric(
-                    "Ready for Email",
-                    len(valid_leads)
-                )
-
-                # ----------------------------------
-                # VALID LEADS
-                # ----------------------------------
-
-                st.subheader(
-                    "✅ Leads Ready for Email"
-                )
-
-                st.dataframe(
-                    valid_leads[
-                        [
-                            "First Name",
-                            "Last Name",
-                            "Title",
-                            "Company Name",
-                            "Email"
-                        ]
-                    ],
-                    use_container_width=True
-                )
-
-                # ----------------------------------
-                # EMAIL PREVIEW
-                # ----------------------------------
-
-                if len(valid_leads) > 0:
-
-                    st.subheader(
-                        "👀 Personalized Email Preview"
-                    )
-
-                    selected_index = st.selectbox(
-                        "Select a lead to preview",
-                        range(
-                            len(valid_leads)
-                        ),
-                        format_func=lambda x:
-                        f"{valid_leads.iloc[x]['First Name']} - "
-                        f"{valid_leads.iloc[x]['Email']}"
-                    )
-
-                    selected_lead = (
-                        valid_leads.iloc[
-                            selected_index
-                        ]
-                    )
-
-                    preview_email = (
-                        selected_lead[
-                            "Personalized Email"
-                        ]
-                    )
-
-                    st.markdown(
-                        f"**To:** "
-                        f"{selected_lead['Email']}"
-                    )
-
-                    st.markdown(
-                        f"**Subject:** {subject}"
-                    )
-
-                    st.text_area(
-                        "Email Preview",
-                        value=preview_email,
-                        height=350,
-                        disabled=True
-                    )
-
-                # ----------------------------------
-                # INVALID EMAILS
-                # ----------------------------------
-
-                if len(invalid_leads) > 0:
-
-                    st.subheader(
-                        "❌ Invalid Email Addresses"
-                    )
-
-                    st.dataframe(
-                        invalid_leads[
-                            [
-                                "First Name",
-                                "Last Name",
-                                "Email"
-                            ]
-                        ],
-                        use_container_width=True
-                    )
-
-                # ----------------------------------
-                # DOWNLOAD RESULTS
-                # ----------------------------------
-
-                st.subheader(
-                    "📥 Download Results"
-                )
-
-                result_csv = valid_leads.to_csv(
-                    index=False
-                ).encode("utf-8")
-
-                st.download_button(
-                    label="⬇️ Download Valid Leads",
-                    data=result_csv,
-                    file_name="valid_leads.csv",
-                    mime="text/csv"
-                )
-
-    except Exception as e:
-
-        st.error(
-            f"❌ Something went wrong: {e}"
-        )
+                "text/csv"
+            )
