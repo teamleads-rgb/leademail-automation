@@ -1,4 +1,3 @@
-```python
 from html import escape
 
 
@@ -21,7 +20,7 @@ def _format_message(plain_body: str) -> str:
             )
             bullets = []
 
-    for raw in (plain_body or "").replace("\r\n", "\n").split("\n"):
+    for raw in (plain_body or "").replace("\\r\\n", "\\n").split("\\n"):
         line = raw.strip()
 
         if not line:
@@ -48,7 +47,7 @@ def _format_message(plain_body: str) -> str:
             )
 
     flush_bullets()
-    return "\n".join(chunks)
+    return "\\n".join(chunks)
 
 
 def create_email_html(
@@ -57,7 +56,7 @@ def create_email_html(
     title="",
     plain_body="",
 ):
-    """Create a clean, minimal HTML email without brand header or website."""
+    """Create a clean HTML email without a brand header or website footer."""
     content = _format_message(plain_body)
 
     return f"""<!doctype html>
@@ -83,4 +82,3 @@ def create_email_html(
   </table>
 </body>
 </html>"""
-```
