@@ -130,9 +130,7 @@ email_body = st.text_area(
 
 I hope you're doing well.
 
-I'm reaching out to introduce REALGRENO's business support services. We help businesses manage routine operations through bookkeeping, accounting support, data entry, and administrative assistance.
-
-Our services include:
+I'm reaching out to introduce professional business support services. I help businesses manage their routine operations through bookkeeping, accounting support, data entry, and administrative assistance.
 
 BOOKKEEPING & ACCOUNTING SUPPORT
 - Financial transaction recording
@@ -155,12 +153,11 @@ ADMINISTRATIVE & BACK-OFFICE SUPPORT
 - Reporting and record maintenance
 - Day-to-day administrative assistance
 
-Would you be open to a brief conversation about whether these services could support {company}?
+Would you be open to a brief conversation about how these services could support your business?
 
-Regards,
-Operations Team
-REALGRENO
-https://www.realgreno.com/""",
+Best regards,
+Devender
+Business Support Services""",
     height=360,
 )
 
