@@ -1,8 +1,9 @@
 from html import escape
 
 
+BRAND_NAME = "REALGRENO"
 BRAND_TAGLINE = "BUSINESS SUPPORT SERVICES"
-
+WEBSITE_URL = "https://www.realgreno.com/"
 
 
 def _format_message(plain_body: str) -> str:
@@ -59,12 +60,12 @@ def create_email_html(
     company_name,
     title="",
     plain_body="",
-    brand_name=BRAND_NAME,
-    brand_tagline=BRAND_TAGLINE,
+    brand_name=None,
+    brand_tagline=None,
 ):
     """Create a conservative, email-client-friendly HTML version of the supplied body."""
-    brand = escape(str(brand_name or BRAND_NAME).strip())
-    tagline = escape(str(brand_tagline or "").strip())
+    brand = escape(str(brand_name or "REALGRENO").strip())
+    tagline = escape(str(brand_tagline or "BUSINESS SUPPORT SERVICES").strip())
     content = _format_message(plain_body)
 
     return f"""<!doctype html>
