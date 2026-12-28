@@ -1,9 +1,8 @@
 from html import escape
 
 
-BRAND_NAME = "REALGRENO"
 BRAND_TAGLINE = "BUSINESS SUPPORT SERVICES"
-WEBSITE_URL = "https://www.realgreno.com/"
+
 
 
 def _format_message(plain_body: str) -> str:
