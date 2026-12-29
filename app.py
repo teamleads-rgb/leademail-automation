@@ -3,8 +3,7 @@ import smtplib
 import time
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from email.utils import formatdate, make_msgid, formataddr
-from email.header import Header
+from email.utils import formatdate, formataddr
 
 import pandas as pd
 import streamlit as st
@@ -52,11 +51,10 @@ def send_email(sender_email, app_password, recipient, subject, body, html_body=N
     """Send a plain-text and optional HTML alternative through Gmail SMTP."""
     try:
         msg = MIMEMultipart("alternative")
-        msg["From"] = formataddr((str(Header("Dave Verma", "utf-8")), sender_email))
+        msg["From"] = formataddr(("Dave Verma", sender_email))
         msg["To"] = recipient
         msg["Subject"] = subject
         msg["Date"] = formatdate(localtime=True)
-        msg["Message-ID"] = make_msgid()
         msg["Reply-To"] = sender_email
 
         msg.attach(MIMEText(body or "", "plain", "utf-8"))
