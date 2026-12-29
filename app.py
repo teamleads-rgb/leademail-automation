@@ -124,29 +124,39 @@ subject = st.text_input(
     "Email Subject",
     value="Professional Business Support Services",
 )
+
 email_body = st.text_area(
     "Plain-text email body",
-    value="""Dear {first_name},
-
-**Subject: Professional Business Support Services**
-
-Hello {first_name},
+    value="""Hello {first_name},
 
 I hope you're doing well.
 
-We provide reliable business support services to help companies manage daily operations efficiently.
+We provide reliable business support to help businesses manage day-to-day operations efficiently.
 
-**Our Services:**
-- **Bookkeeping:** Transaction recording, expense tracking, accounts payable & receivable.
-- **Data Management:** Data entry, spreadsheets and CRM management.
-- **Virtual Assistance:** Email management, research and scheduling.
-- **Administrative Support:** Documentation, reporting and back-office tasks.
+OUR SERVICES
 
-We'd be happy to explore how our services could support your business.
+BOOKKEEPING & ACCOUNTING
+- Transaction and expense tracking
+- Accounts payable and receivable
+- Invoice and payment records
 
-Best regards,  
-**Devender**  
-Business Support Services
+DATA ENTRY & MANAGEMENT
+- Data entry and spreadsheet management
+- CRM data organization
+
+VIRTUAL ASSISTANCE
+- Email management
+- Online research and scheduling
+
+ADMINISTRATIVE SUPPORT
+- Document management and reporting
+- Day-to-day back-office assistance
+
+Would you be open to a brief conversation about how we could support your business?
+
+Best regards,
+Devender
+Business Support Services""",
     height=360,
 )
 
